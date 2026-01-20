@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: etherealpod-operator
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: etherealpod-operator
+  template:
+    metadata:
+      labels:
+        app: etherealpod-operator
+    spec:
+      serviceAccountName: etherealpod-operator
+      # Security context at pod level
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: operator
+          image: {{ .Values.image.operator.repository }}:{{ .Values.image.operator.tag }}
+          imagePullPolicy: {{ .Values.image.operator.pullPolicy }}
+          # Security context at container level
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          # Resource limits
+          resources:
+            requests:
+              cpu: {{ .Values.resources.operator.requests.cpu | quote }}
+              memory: {{ .Values.resources.operator.requests.memory | quote }}
+            limits:
+              cpu: {{ .Values.resources.operator.limits.cpu | quote }}
+              memory: {{ .Values.resources.operator.limits.memory | quote }}

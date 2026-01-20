@@ -1,0 +1,66 @@
+# PersistentVolumeClaim for data persistence
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sunday-app-data
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes:
+    - {{ .Values.persistence.accessMode }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.size }}
+---
+# EtherealPod for Sunday App with security and persistence
+apiVersion: sunday.io/v1
+kind: EtherealPod
+metadata:
+  name: sunday-app
+  namespace: {{ .Release.Namespace }}
+spec:
+  image: {{ .Values.image.sundayApp.repository }}:{{ .Values.image.sundayApp.tag }}
+  imagePullPolicy: {{ .Values.image.sundayApp.pullPolicy }}
+  ports:
+    - containerPort: {{ .Values.service.port }}
+  # Security context - run as non-root
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+  # Environment variables
+  env:
+    - name: DB_PATH
+      value: /data/groceries.db
+  # Volume mounts for persistence
+  volumeMounts:
+    - name: data
+      mountPath: /data
+  # Volumes
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: sunday-app-data
+  # Resource limits
+  resources:
+    requests:
+      cpu: {{ .Values.resources.sundayApp.requests.cpu | quote }}
+      memory: {{ .Values.resources.sundayApp.requests.memory | quote }}
+    limits:
+      cpu: {{ .Values.resources.sundayApp.limits.cpu | quote }}
+      memory: {{ .Values.resources.sundayApp.limits.memory | quote }}
+---
+# Service to expose Sunday App
+apiVersion: v1
+kind: Service
+metadata:
+  name: sunday-app
+  namespace: {{ .Release.Namespace }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    app: sunday-app
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.port }}
+      nodePort: {{ .Values.service.nodePort }}

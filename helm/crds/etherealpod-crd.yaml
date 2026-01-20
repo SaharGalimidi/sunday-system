@@ -1,0 +1,129 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: etherealpods.sunday.io
+spec:
+  group: sunday.io
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                image:
+                  type: string
+                  description: Container image to run
+                ports:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      containerPort:
+                        type: integer
+                env:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      value:
+                        type: string
+                # Security context for the container
+                securityContext:
+                  type: object
+                  properties:
+                    runAsNonRoot:
+                      type: boolean
+                    runAsUser:
+                      type: integer
+                    runAsGroup:
+                      type: integer
+                    readOnlyRootFilesystem:
+                      type: boolean
+                    allowPrivilegeEscalation:
+                      type: boolean
+                # Volume mounts for persistence
+                volumeMounts:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      mountPath:
+                        type: string
+                # Volumes to attach
+                volumes:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      persistentVolumeClaim:
+                        type: object
+                        properties:
+                          claimName:
+                            type: string
+                      emptyDir:
+                        type: object
+                # Resource limits
+                resources:
+                  type: object
+                  properties:
+                    limits:
+                      type: object
+                      properties:
+                        cpu:
+                          type: string
+                        memory:
+                          type: string
+                    requests:
+                      type: object
+                      properties:
+                        cpu:
+                          type: string
+                        memory:
+                          type: string
+              required: ["image"]
+            status:
+              type: object
+              properties:
+                restarts:
+                  type: integer
+                podName:
+                  type: string
+                phase:
+                  type: string
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Image
+          type: string
+          jsonPath: .spec.image
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Restarts
+          type: integer
+          jsonPath: .status.restarts
+        - name: Pod
+          type: string
+          jsonPath: .status.podName
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+  scope: Namespaced
+  names:
+    plural: etherealpods
+    singular: etherealpod
+    kind: EtherealPod
+    shortNames:
+      - ep
+      - eps

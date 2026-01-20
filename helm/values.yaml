@@ -1,0 +1,41 @@
+# Sunday System Helm Values
+# Docker Hub images for sahar567
+
+image:
+  sundayApp:
+    repository: docker.io/sahar567/sunday-app
+    tag: latest
+    pullPolicy: IfNotPresent
+  operator:
+    repository: docker.io/sahar567/etherealpod-operator
+    tag: latest
+    pullPolicy: IfNotPresent
+
+# Resource configuration
+resources:
+  sundayApp:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "200m"
+      memory: "256Mi"
+  operator:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "200m"
+      memory: "256Mi"
+
+# Persistence configuration
+persistence:
+  enabled: true
+  size: 100Mi
+  accessMode: ReadWriteOnce
+
+# Service configuration
+service:
+  type: NodePort
+  port: 8080
+  nodePort: 30080

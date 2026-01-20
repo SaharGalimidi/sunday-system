@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  REGISTRY: docker.io
+  SUNDAY_APP_IMAGE: sahar567/sunday-app
+  OPERATOR_IMAGE: sahar567/etherealpod-operator
+
+jobs:
+  # ==================== TEST ====================
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sunday-app
+    steps:
+      - uses: actions/checkout@v4
+      
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: sunday-app/requirements.txt
+      
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest pytest-cov
+      
+      - name: Run tests
+        run: pytest tests/ -v --cov=. --cov-report=xml
+      
+      - uses: codecov/codecov-action@v4
+        with:
+          file: sunday-app/coverage.xml
+        continue-on-error: true
+
+  # ==================== LINT ====================
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install linters
+        run: pip install flake8 black isort
+      
+      - name: Lint Sunday App
+        run: flake8 sunday-app/ --max-line-length=120 --extend-ignore=E501
+        continue-on-error: true
+      
+      - name: Lint Operator
+        run: flake8 operator/ --max-line-length=120 --extend-ignore=E501
+        continue-on-error: true
+      
+      - name: Check formatting
+        run: black --check sunday-app/ operator/ --line-length=120
+        continue-on-error: true
+
+  # ==================== HELM ====================
+  helm:
+    name: Helm Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.14.0
+      
+      - name: Lint chart
+        run: helm lint helm/
+      
+      - name: Template chart
+        run: helm template sunday-system helm/ --namespace sunday-system --debug
+
+  # ==================== BUILD ====================
+  build:
+    name: Build Images
+    runs-on: ubuntu-latest
+    needs: [test, lint]
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: write
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - uses: docker/setup-buildx-action@v3
+      
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      
+      # Sunday App
+      - uses: docker/metadata-action@v5
+        id: meta-app
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.SUNDAY_APP_IMAGE }}
+          tags: |
+            type=sha,prefix=
+            type=ref,event=branch
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+      
+      - uses: docker/build-push-action@v5
+        with:
+          context: sunday-app
+          push: true
+          tags: ${{ steps.meta-app.outputs.tags }}
+          labels: ${{ steps.meta-app.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      
+      # Operator
+      - uses: docker/metadata-action@v5
+        id: meta-operator
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.OPERATOR_IMAGE }}
+          tags: |
+            type=sha,prefix=
+            type=ref,event=branch
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+      
+      - uses: docker/build-push-action@v5
+        with:
+          context: operator
+          push: true
+          tags: ${{ steps.meta-operator.outputs.tags }}
+          labels: ${{ steps.meta-operator.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
