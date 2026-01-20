@@ -1,6 +1,4 @@
 # Sunday System Helm Values
-# Docker Hub images for sahar567
-
 image:
   sundayApp:
     repository: docker.io/sahar567/sunday-app

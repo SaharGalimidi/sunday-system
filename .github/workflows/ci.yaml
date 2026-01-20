@@ -8,8 +8,8 @@ on:
 
 env:
   REGISTRY: docker.io
-  SUNDAY_APP_IMAGE: sahar567/sunday-app
-  OPERATOR_IMAGE: sahar567/etherealpod-operator
+  SUNDAY_APP_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/sunday-app
+  OPERATOR_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/etherealpod-operator
 
 jobs:
   # ==================== TEST ====================
