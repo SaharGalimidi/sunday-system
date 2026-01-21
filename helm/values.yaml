@@ -1,13 +1,17 @@
 # Sunday System Helm Values
+# Default images are hosted on Docker Hub - just run: helm install sunday-system ./helm -n sunday-system --create-namespace
+
+# Image configuration (defaults to Docker Hub)
+# For local development, override with: --set image.sundayApp.repository=local/sunday-app --set image.sundayApp.pullPolicy=Never
 image:
   sundayApp:
     repository: docker.io/sahar567/sunday-app
     tag: latest
-    pullPolicy: IfNotPresent
+    pullPolicy: Always
   operator:
     repository: docker.io/sahar567/etherealpod-operator
     tag: latest
-    pullPolicy: IfNotPresent
+    pullPolicy: Always
 
 # Resource configuration
 resources:
@@ -35,5 +39,15 @@ persistence:
 # Service configuration
 service:
   type: NodePort
-  port: 8080
+  port: 80
+  targetPort: 8080
   nodePort: 30080
+
+# Database configuration
+database:
+  path: /data/groceries.db
+
+# Operator configuration
+operator:
+  logLevel: INFO
+  reconciliationInterval: 30

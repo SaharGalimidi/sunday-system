@@ -3,7 +3,6 @@ EtherealPod Operator - Manages self-healing pods with security and persistence s
 Uses Kopf framework for Kubernetes operator functionality.
 """
 import kopf
-import kubernetes
 from kubernetes import client, config
 import logging
 
@@ -26,9 +25,11 @@ VERSION = 'v1'
 PLURAL = 'etherealpods'
 
 
-def build_pod_spec(name: str, namespace: str, spec: dict, owner_ref: dict) -> client.V1Pod:
+def build_pod_spec(
+    name: str, namespace: str, spec: dict, owner_ref: dict
+) -> client.V1Pod:
     """Build a Pod spec from EtherealPod spec with security and volume support."""
-    
+
     # Container ports
     container_ports = None
     if spec.get('ports'):
@@ -36,7 +37,7 @@ def build_pod_spec(name: str, namespace: str, spec: dict, owner_ref: dict) -> cl
             client.V1ContainerPort(container_port=p['containerPort'])
             for p in spec['ports']
         ]
-    
+
     # Environment variables
     env_vars = None
     if spec.get('env'):
@@ -44,7 +45,7 @@ def build_pod_spec(name: str, namespace: str, spec: dict, owner_ref: dict) -> cl
             client.V1EnvVar(name=e['name'], value=e['value'])
             for e in spec['env']
         ]
-    
+
     # Security context
     security_context = None
     if spec.get('securityContext'):
@@ -56,7 +57,7 @@ def build_pod_spec(name: str, namespace: str, spec: dict, owner_ref: dict) -> cl
             read_only_root_filesystem=sc.get('readOnlyRootFilesystem'),
             allow_privilege_escalation=sc.get('allowPrivilegeEscalation')
         )
-    
+
     # Volume mounts
     volume_mounts = None
     if spec.get('volumeMounts'):
@@ -67,7 +68,7 @@ def build_pod_spec(name: str, namespace: str, spec: dict, owner_ref: dict) -> cl
             )
             for vm in spec['volumeMounts']
         ]
-    
+
     # Resource limits and requests
     resources = None
     if spec.get('resources'):
@@ -76,7 +77,7 @@ def build_pod_spec(name: str, namespace: str, spec: dict, owner_ref: dict) -> cl
             limits=res.get('limits'),
             requests=res.get('requests')
         )
-    
+
     # Build container
     container = client.V1Container(
         name=name,
@@ -88,7 +89,7 @@ def build_pod_spec(name: str, namespace: str, spec: dict, owner_ref: dict) -> cl
         volume_mounts=volume_mounts,
         resources=resources
     )
-    
+
     # Volumes
     volumes = None
     if spec.get('volumes'):
@@ -96,13 +97,15 @@ def build_pod_spec(name: str, namespace: str, spec: dict, owner_ref: dict) -> cl
         for vol in spec['volumes']:
             v = client.V1Volume(name=vol['name'])
             if vol.get('persistentVolumeClaim'):
-                v.persistent_volume_claim = client.V1PersistentVolumeClaimVolumeSource(
-                    claim_name=vol['persistentVolumeClaim']['claimName']
+                v.persistent_volume_claim = (
+                    client.V1PersistentVolumeClaimVolumeSource(
+                        claim_name=vol['persistentVolumeClaim']['claimName']
+                    )
                 )
             elif vol.get('emptyDir'):
                 v.empty_dir = client.V1EmptyDirVolumeSource()
             volumes.append(v)
-    
+
     # Pod security context (at pod level)
     pod_security_context = None
     if spec.get('securityContext'):
@@ -113,7 +116,7 @@ def build_pod_spec(name: str, namespace: str, spec: dict, owner_ref: dict) -> cl
             run_as_group=sc.get('runAsGroup'),
             fs_group=sc.get('runAsGroup')  # Use same group for volume access
         )
-    
+
     return client.V1Pod(
         metadata=client.V1ObjectMeta(
             name=f"{name}-pod",
@@ -137,7 +140,9 @@ def build_pod_spec(name: str, namespace: str, spec: dict, owner_ref: dict) -> cl
     )
 
 
-def update_status(name: str, namespace: str, phase: str, pod_name: str, restarts: int):
+def update_status(
+    name: str, namespace: str, phase: str, pod_name: str, restarts: int
+):
     """Update EtherealPod status."""
     try:
         custom_api.patch_namespaced_custom_object_status(
@@ -146,7 +151,9 @@ def update_status(name: str, namespace: str, phase: str, pod_name: str, restarts
             namespace=namespace,
             plural=PLURAL,
             name=name,
-            body={'status': {'phase': phase, 'podName': pod_name, 'restarts': restarts}}
+            body={
+                'status': {'phase': phase, 'podName': pod_name, 'restarts': restarts}
+            }
         )
     except Exception as e:
         logger.error(f"Failed to update status for {name}: {e}")
@@ -156,7 +163,11 @@ def get_current_restarts(name: str, namespace: str) -> int:
     """Get current restart count from EtherealPod status."""
     try:
         ep = custom_api.get_namespaced_custom_object(
-            group=GROUP, version=VERSION, namespace=namespace, plural=PLURAL, name=name
+            group=GROUP,
+            version=VERSION,
+            namespace=namespace,
+            plural=PLURAL,
+            name=name
         )
         return ep.get('status', {}).get('restarts', 0)
     except Exception:
@@ -167,9 +178,9 @@ def get_current_restarts(name: str, namespace: str) -> int:
 def on_create(spec, name, namespace, uid, **kwargs):
     """Handle EtherealPod creation."""
     logger.info(f"Creating EtherealPod {name} in {namespace}")
-    
+
     pod = build_pod_spec(name, namespace, spec, {'name': name, 'uid': uid})
-    
+
     try:
         v1.create_namespaced_pod(namespace=namespace, body=pod)
         logger.info(f"Created pod {name}-pod")
@@ -200,50 +211,61 @@ def on_delete(name, namespace, **kwargs):
 def reconcile(spec, name, namespace, uid, **kwargs):
     """Periodic reconciliation - ensure exactly one pod is running."""
     pod_name = f"{name}-pod"
-    
+
     try:
         # List pods with matching label
         pods = v1.list_namespaced_pod(
             namespace=namespace,
             label_selector=f"app={name},managed-by=etherealpod-operator"
         )
-        
-        running_pods = [p for p in pods.items if p.status.phase in ('Running', 'Pending')]
-        
+
+        running_pods = [
+            p for p in pods.items
+            if p.status.phase in ('Running', 'Pending')
+        ]
+
         if len(running_pods) == 0:
             # No running pods - recreate
             restarts = get_current_restarts(name, namespace) + 1
-            logger.info(f"No running pods for {name}, recreating (restart #{restarts})")
-            
+            logger.info(
+                f"No running pods for {name}, recreating (restart #{restarts})"
+            )
+
             # Clean up any failed/completed pods first
             for pod in pods.items:
                 try:
-                    v1.delete_namespaced_pod(name=pod.metadata.name, namespace=namespace)
+                    v1.delete_namespaced_pod(
+                        name=pod.metadata.name, namespace=namespace
+                    )
                 except Exception:
                     pass
-            
+
             pod = build_pod_spec(name, namespace, spec, {'name': name, 'uid': uid})
             v1.create_namespaced_pod(namespace=namespace, body=pod)
             update_status(name, namespace, 'Running', pod_name, restarts)
-            
+
         elif len(running_pods) == 1:
             # Exactly one pod - update status
             pod = running_pods[0]
             restarts = get_current_restarts(name, namespace)
             update_status(name, namespace, pod.status.phase, pod.metadata.name, restarts)
-            
+
         else:
             # Multiple pods - delete extras
             logger.warning(f"Multiple pods found for {name}, cleaning up")
             for pod in running_pods[1:]:
                 try:
-                    v1.delete_namespaced_pod(name=pod.metadata.name, namespace=namespace)
+                    v1.delete_namespaced_pod(
+                        name=pod.metadata.name, namespace=namespace
+                    )
                 except Exception as e:
                     logger.error(f"Failed to delete extra pod: {e}")
-            
+
             restarts = get_current_restarts(name, namespace)
-            update_status(name, namespace, 'Running', running_pods[0].metadata.name, restarts)
-            
+            update_status(
+                name, namespace, 'Running', running_pods[0].metadata.name, restarts
+            )
+
     except Exception as e:
         logger.error(f"Reconciliation error for {name}: {e}")
 

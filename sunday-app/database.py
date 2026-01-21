@@ -42,7 +42,7 @@ def init_db():
     db_dir = os.path.dirname(DB_PATH)
     if db_dir:
         os.makedirs(db_dir, exist_ok=True)
-    
+
     with get_db_connection() as conn:
         conn.execute('''
             CREATE TABLE IF NOT EXISTS products (
@@ -53,7 +53,7 @@ def init_db():
             )
         ''')
         conn.commit()
-    
+
     logger.info(f"Database initialized at {DB_PATH}")
 
 
@@ -71,10 +71,10 @@ def check_db_connection() -> bool:
 def get_product(product_name: str) -> Optional[dict]:
     """
     Get a product by name.
-    
+
     Args:
         product_name: Name of the product to retrieve
-        
+
     Returns:
         Dict with product_name and amount, or None if not found
     """
@@ -84,21 +84,21 @@ def get_product(product_name: str) -> Optional[dict]:
             (product_name,)
         )
         row = cursor.fetchone()
-        
+
         if row is None:
             return None
-        
+
         return {"product_name": row['product_name'], "amount": row['amount']}
 
 
 def save_product(product_name: str, amount: int) -> dict:
     """
     Save or update a product.
-    
+
     Args:
         product_name: Name of the product
         amount: Amount of the product
-        
+
     Returns:
         Dict with saved product data
     """
@@ -111,7 +111,7 @@ def save_product(product_name: str, amount: int) -> dict:
                 updated_at = CURRENT_TIMESTAMP
         ''', (product_name, amount))
         conn.commit()
-    
+
     logger.info(f"Saved product: {product_name} = {amount}")
     return {"product_name": product_name, "amount": amount}
 
@@ -119,10 +119,10 @@ def save_product(product_name: str, amount: int) -> dict:
 def delete_product(product_name: str) -> bool:
     """
     Delete a product by name.
-    
+
     Args:
         product_name: Name of the product to delete
-        
+
     Returns:
         True if product was deleted, False if not found
     """
@@ -133,33 +133,37 @@ def delete_product(product_name: str) -> bool:
         )
         rows_deleted = cursor.rowcount
         conn.commit()
-    
+
     if rows_deleted > 0:
         logger.info(f"Deleted product: {product_name}")
         return True
-    
+
     return False
 
 
 def list_products(limit: int = 100, offset: int = 0) -> list[dict]:
     """
     List all products with pagination.
-    
+
     Args:
         limit: Maximum number of products to return
         offset: Number of products to skip
-        
+
     Returns:
         List of product dicts
     """
     with get_db_connection() as conn:
         cursor = conn.execute(
-            "SELECT product_name, amount FROM products ORDER BY product_name LIMIT ? OFFSET ?",
+            "SELECT product_name, amount FROM products "
+            "ORDER BY product_name LIMIT ? OFFSET ?",
             (limit, offset)
         )
         rows = cursor.fetchall()
-    
-    return [{"product_name": row['product_name'], "amount": row['amount']} for row in rows]
+
+    return [
+        {"product_name": row['product_name'], "amount": row['amount']}
+        for row in rows
+    ]
 
 
 def count_products() -> int:
@@ -167,5 +171,5 @@ def count_products() -> int:
     with get_db_connection() as conn:
         cursor = conn.execute("SELECT COUNT(*) as count FROM products")
         row = cursor.fetchone()
-    
+
     return row['count'] if row else 0

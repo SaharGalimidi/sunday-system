@@ -9,18 +9,18 @@ import re
 class WriteRequest(BaseModel):
     """Request model for writing a product."""
     product_name: str = Field(
-        ..., 
-        min_length=1, 
+        ...,
+        min_length=1,
         max_length=100,
         description="Name of the product (1-100 characters, alphanumeric and spaces)"
     )
     amount: int = Field(
-        ..., 
-        ge=0, 
+        ...,
+        ge=0,
         le=1000000,
         description="Amount of the product (0-1,000,000)"
     )
-    
+
     @field_validator('product_name')
     @classmethod
     def validate_product_name(cls, v: str) -> str:
@@ -29,7 +29,10 @@ class WriteRequest(BaseModel):
         if not v:
             raise ValueError('Product name cannot be empty')
         if not re.match(r'^[a-zA-Z0-9\s\-_]+$', v):
-            raise ValueError('Product name can only contain letters, numbers, spaces, hyphens, and underscores')
+            raise ValueError(
+                'Product name can only contain letters, numbers, spaces, '
+                'hyphens, and underscores'
+            )
         return v
 
 

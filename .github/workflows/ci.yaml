@@ -140,3 +140,18 @@ jobs:
           labels: ${{ steps.meta-operator.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # ==================== INTEGRATION TEST ====================
+  integration:
+    name: Kubernetes Integration Test
+    runs-on: ubuntu-latest
+    needs: [test, lint, helm]
+    if: github.event_name == 'push'
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Run Kubernetes Integration Test
+        run: |
+          chmod +x ./scripts/k8s-integration-test.sh
+          ./scripts/k8s-integration-test.sh

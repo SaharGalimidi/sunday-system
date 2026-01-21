@@ -21,7 +21,7 @@ spec:
   image: {{ .Values.image.sundayApp.repository }}:{{ .Values.image.sundayApp.tag }}
   imagePullPolicy: {{ .Values.image.sundayApp.pullPolicy }}
   ports:
-    - containerPort: {{ .Values.service.port }}
+    - containerPort: {{ .Values.service.targetPort | default 8080 }}
   # Security context - run as non-root
   securityContext:
     runAsNonRoot: true
@@ -62,5 +62,7 @@ spec:
     app: sunday-app
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort | default 8080 }}
+      {{- if and (eq .Values.service.type "NodePort") .Values.service.nodePort }}
       nodePort: {{ .Values.service.nodePort }}
+      {{- end }}
